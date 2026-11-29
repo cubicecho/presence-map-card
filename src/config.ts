@@ -50,6 +50,11 @@ export interface AreaConfig {
   /** Extent of the box. */
   width: number;
   height: number;
+  /**
+   * Floor height above the rest of the floor, in metres (3D view only).
+   * With Map Fusion, its own value is used for the areas it shapes.
+   */
+  floor_offset: number;
   sensors: SensorConfig[];
 }
 
@@ -80,6 +85,21 @@ export interface MapFusionConfig {
   variant: "traced" | "filled";
 }
 
+/** How the map is drawn: flat from above, or as walls seen at an angle. */
+export type MapView = "2d" | "3d";
+
+export const MAP_VIEWS: MapView[] = ["2d", "3d"];
+
+/**
+ * Wall size in the 3D view, in metres. Lower than real walls (about 2.4 m)
+ * so you can see into the rooms from the default camera.
+ */
+export const DEFAULT_WALLS = { height: 1.2, thickness: 0.12 };
+
+/** Limits that keep a typo from building a skyscraper, in metres. */
+const WALL_LIMITS = { maxHeight: 10, maxThickness: 1 };
+const MAX_FLOOR_OFFSET_M = 5;
+
 export interface CardConfig {
   type: string;
   title?: string;
@@ -91,6 +111,14 @@ export interface CardConfig {
   show_legend: boolean;
   /** Set when room shapes come from Map Fusion. */
   map_fusion?: MapFusionConfig;
+  /** The view the card opens in. */
+  view: MapView;
+  /** Show a button on the card that switches between the 2D and 3D views. */
+  view_toggle: boolean;
+  /** Wall height in the 3D view, in metres, from floor level 0. */
+  wall_height: number;
+  /** Wall thickness in the 3D view, in metres. */
+  wall_thickness: number;
   areas: AreaConfig[];
   trackers: TrackerConfig[];
 }
@@ -149,6 +177,10 @@ function normalizeArea(raw: unknown, path: string): AreaConfig {
   const height = num(a.height, DEFAULT_AREA_SIZE.height, `${path}.height`);
   if (width <= 0 || height <= 0) throw new Error(`${path} width and height must be above 0`);
   const sensors = Array.isArray(a.sensors) ? a.sensors : [];
+  const floorOffset = num(a.floor_offset, 0, `${path}.floor_offset`);
+  if (Math.abs(floorOffset) > MAX_FLOOR_OFFSET_M) {
+    throw new Error(`${path}.floor_offset must be between -${MAX_FLOOR_OFFSET_M} and ${MAX_FLOOR_OFFSET_M} m`);
+  }
   const placed = ["x", "y", "width", "height"].some((k) => a[k] !== undefined && a[k] !== null && a[k] !== "");
   return {
     area,
@@ -158,6 +190,7 @@ function normalizeArea(raw: unknown, path: string): AreaConfig {
     y: num(a.y, 0, `${path}.y`),
     width,
     height,
+    floor_offset: floorOffset,
     sensors: sensors.map((s, i) => normalizeSensor(s, `${path}.sensors[${i}]`)),
   };
 }
@@ -186,6 +219,25 @@ function normalizeMapFusion(raw: unknown): MapFusionConfig | undefined {
   return { frame: str(m.frame), all_areas: m.all_areas !== false, variant };
 }
 
+function normalizeView(raw: unknown): MapView {
+  const view = str(raw) || "2d";
+  const known = MAP_VIEWS.find((v) => v === view);
+  if (!known) {
+    throw new Error(`view must be "2d" or "3d" (got ${JSON.stringify(raw)})`);
+  }
+  return known;
+}
+
+/** A length that must be above 0 and at most `max` metres. */
+function size(value: unknown, fallback: number, max: number, path: string): number {
+  const n = num(value, fallback, path);
+  const outOfRange = n <= 0 || n > max;
+  if (outOfRange) {
+    throw new Error(`${path} must be above 0 and at most ${max} m`);
+  }
+  return n;
+}
+
 export function normalizeConfig(raw: unknown): CardConfig {
   if (!raw || typeof raw !== "object") throw new Error("Invalid configuration");
   const c = raw as Record<string, unknown>;
@@ -200,6 +252,10 @@ export function normalizeConfig(raw: unknown): CardConfig {
     show_fov: c.show_fov !== false,
     show_legend: c.show_legend !== false,
     map_fusion: normalizeMapFusion(c.map_fusion),
+    view: normalizeView(c.view),
+    view_toggle: c.view_toggle === true,
+    wall_height: size(c.wall_height, DEFAULT_WALLS.height, WALL_LIMITS.maxHeight, "wall_height"),
+    wall_thickness: size(c.wall_thickness, DEFAULT_WALLS.thickness, WALL_LIMITS.maxThickness, "wall_thickness"),
     areas: areas.map((a, i) => normalizeArea(a, `areas[${i}]`)),
     trackers: trackers.map((t, i) => normalizeTracker(t, `trackers[${i}]`)),
   };

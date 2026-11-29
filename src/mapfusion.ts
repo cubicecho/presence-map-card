@@ -10,6 +10,8 @@
  *   bounding box of its outline. Sensors stay relative to its top-left.
  * - The outline (`polygons`) is drawn instead of the box and used for
  *   "is this target inside the area".
+ * - `floor_offset` raises the area's floor in the 3D view. Older Map
+ *   Fusion versions don't send it; then the card's own value is used.
  * - Card x/y/width/height are only a fallback for areas Map Fusion hasn't
  *   placed.
  */
@@ -36,6 +38,8 @@ export interface FusedArea {
   label_point: Pair;
   origin: "vacuum" | "manual";
   geometry: "pixels" | "bbox" | "manual";
+  /** Floor height above level 0, in metres. Absent from older Map Fusion versions. */
+  floor_offset?: number;
 }
 
 export interface FusedRoom {
@@ -77,6 +81,11 @@ export interface ResolvedMap {
   frame: FusedFrame | null;
   /** Something to tell the user (frame not found, unsupported version). */
   problem: string | null;
+}
+
+/** Map Fusion's floor offset when it sends one, else `fallback` (metres). */
+function floorOffset(fused: FusedArea, fallback: number): number {
+  return typeof fused.floor_offset === "number" ? fused.floor_offset : fallback;
 }
 
 function points(rings: Pair[][]): Point[][] {
@@ -132,6 +141,7 @@ export function resolveAreas(config: CardConfig, doc: FusedDoc | null): Resolved
         y: fused.rect.y,
         width: fused.rect.width,
         height: fused.rect.height,
+        floor_offset: floorOffset(fused, area.floor_offset),
         polygons: points(fused.polygons),
         label: { x: fused.label_point[0], y: fused.label_point[1] },
         shape: "map_fusion",
@@ -155,6 +165,7 @@ export function resolveAreas(config: CardConfig, doc: FusedDoc | null): Resolved
         y: fused.rect.y,
         width: fused.rect.width,
         height: fused.rect.height,
+        floor_offset: floorOffset(fused, 0),
         sensors: [],
         polygons: points(fused.polygons),
         label: { x: fused.label_point[0], y: fused.label_point[1] },

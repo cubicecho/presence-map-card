@@ -14,7 +14,7 @@
  * show which areas already have a shape, and save an area's box to Map
  * Fusion ("Place on Map Fusion map").
  */
-import { DEFAULT_AREA_SIZE } from "./config.js";
+import { DEFAULT_AREA_SIZE, DEFAULT_WALLS } from "./config.js";
 import { fireEvent } from "./dom.js";
 import { fetchFusedMap, mapFusionInstalled, pickFrame, placeArea, type FusedDoc, type FusedFrame } from "./mapfusion.js";
 import { getDriver } from "./sensors/registry.js";
@@ -40,6 +40,8 @@ interface HaFormElement extends HTMLElement {
 const TARGET_SLOTS = 3;
 
 const METRES = { number: { mode: "box", step: 0.1, unit_of_measurement: "m" } };
+/** Metres, in centimetre steps (floor heights, wall thickness). */
+const CENTIMETRE_STEP = { number: { mode: "box", step: 0.01, unit_of_measurement: "m" } };
 const SENSOR_ENTITY = { entity: { domain: "sensor" } };
 
 const GENERAL_SCHEMA: FormSchemaItem[] = [
@@ -48,6 +50,30 @@ const GENERAL_SCHEMA: FormSchemaItem[] = [
   { name: "show_fov", selector: { boolean: {} } },
   { name: "show_legend", selector: { boolean: {} } },
 ];
+
+/** The 3D options only show once the 3D view can be reached. */
+function viewSchema(threeD: boolean): FormSchemaItem[] {
+  const out: FormSchemaItem[] = [
+    {
+      name: "view",
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: [
+            { value: "2d", label: "2D (from above)" },
+            { value: "3d", label: "3D (walls, drag to turn)" },
+          ],
+        },
+      },
+    },
+    { name: "view_toggle", selector: { boolean: {} } },
+  ];
+  if (threeD) {
+    out.push({ name: "wall_height", selector: METRES });
+    out.push({ name: "wall_thickness", selector: CENTIMETRE_STEP });
+  }
+  return out;
+}
 
 /** Shown when Map Fusion is installed or already configured. */
 function mapFusionSchema(enabled: boolean, frames: FusedFrame[]): FormSchemaItem[] {
@@ -83,6 +109,7 @@ const AREA_SCHEMA: FormSchemaItem[] = [
   { name: "y", selector: METRES },
   { name: "width", selector: METRES },
   { name: "height", selector: METRES },
+  { name: "floor_offset", selector: CENTIMETRE_STEP },
 ];
 
 function targetSchema(): FormSchemaItem[] {
@@ -113,6 +140,11 @@ const LABELS: Record<string, string> = {
   hide_outside_area: "Hide targets outside their area",
   show_fov: "Show sensor field of view",
   show_legend: "Show tracked-device legend",
+  view: "View",
+  view_toggle: "Show a 2D / 3D button on the card",
+  wall_height: "Wall height (3D)",
+  wall_thickness: "Wall thickness (3D)",
+  floor_offset: "Floor height (3D; Map Fusion areas use Map Fusion's)",
   map_fusion: "Use room shapes from Map Fusion",
   map_fusion_frame: "Map Fusion map",
   map_fusion_all_areas: "Show every Map Fusion room, not only the areas below",
@@ -400,6 +432,11 @@ export class PresenceMapCardEditor extends HTMLElement {
         applyChanges(this.config, before, after);
       }),
     );
+    const view = this.form("view", [], () => this.viewData(), (before, after) => {
+      applyChanges(this.config, before, after);
+    });
+    this.forms[this.forms.length - 1]!.schema = () => viewSchema(this.threeDReachable());
+    root.append(view);
     if (this.mapFusionOn() || mapFusionInstalled(this.hassObj)) {
       const mf = this.form("map_fusion", [], () => this.mapFusionData(), (_before, after) => this.changeMapFusion(after));
       this.forms[this.forms.length - 1]!.schema = () =>
@@ -680,6 +717,21 @@ export class PresenceMapCardEditor extends HTMLElement {
     };
   }
 
+  /** True when the card can show the 3D view (as its view, or by the button). */
+  private threeDReachable(): boolean {
+    return this.config.view === "3d" || this.config.view_toggle === true;
+  }
+
+  private viewData(): Raw {
+    const c = this.config;
+    return {
+      view: c.view === "3d" ? "3d" : "2d",
+      view_toggle: c.view_toggle === true,
+      wall_height: isEmpty(c.wall_height) ? DEFAULT_WALLS.height : c.wall_height,
+      wall_thickness: isEmpty(c.wall_thickness) ? DEFAULT_WALLS.thickness : c.wall_thickness,
+    };
+  }
+
   private areaData(i: number): Raw {
     const area = list(this.config.areas)[i] || {};
     return {
@@ -689,6 +741,7 @@ export class PresenceMapCardEditor extends HTMLElement {
       y: area.y,
       width: area.width,
       height: area.height,
+      floor_offset: area.floor_offset,
     };
   }
 

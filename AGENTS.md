@@ -18,6 +18,8 @@ src/
   config.ts          # config types + normalizeConfig (validation, defaults)
   geometry.ts        # frame transforms, bounds, FOV wedge path, point-in-polygon
   mapfusion.ts       # Map Fusion: document types, resolveAreas, subscription, place/fetch calls
+  walls.ts           # 3D view: room shapes → wall rings (raster, grow by thickness, trace)
+  view3d.ts          # 3D view: CSS 3D scene markup (floor levels, walls, steps) and camera maths
   dom.ts             # escapeHtml, fireEvent, element registration
   types.ts           # minimal Home Assistant structural types
   sensors/
@@ -49,6 +51,7 @@ npm run typecheck  # tsc --noEmit
 - **Render split.** The card rebuilds its SVG only when the structure changes (config, area names, target counts). State updates just move the target dots, because LD2450s update several times a second.
 - **Validation.** `normalizeConfig` throws user-facing errors with a config path (`areas[0].x must be a number`). Half-filled target pairs are skipped, not rejected, so the editor can save mid-edit.
 - **Map Fusion.** `resolveAreas(config, doc)` turns config + fused map into the areas the card draws (`MapArea`). Everything that draws or tests areas uses that list, never `config.areas` directly. The fused document's schema lives in the map-fusion repo (`.agents/fused-map-schema.md`); bump `SUPPORTED_VERSION` with it.
+- **3D view.** Optional (`view: 3d`, or `view_toggle` for a button). CSS 3D, no WebGL: each floor height is the same per-area SVG the 2D view draws, so targets and trackers need no 3D code. Walls are computed once per set of shapes (cached by their path data). The camera is a style applied after render, never part of the HTML, so dragging doesn't rebuild the markup.
 - **Editor.** Uses HA's `<ha-form>` in the light DOM. Rebuild forms only when the list structure changes, otherwise focus is lost while typing.
 
 ## Adding a sensor type

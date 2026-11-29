@@ -11,9 +11,32 @@ describe("normalizeConfig", () => {
       hide_outside_area: true,
       show_fov: true,
       show_legend: true,
+      view: "2d",
+      view_toggle: false,
+      wall_height: 1.2,
+      wall_thickness: 0.12,
       areas: [],
       trackers: [],
     });
+  });
+
+  it("reads the 3D view options", () => {
+    const c = normalizeConfig({ type: "x", view: "3d", view_toggle: true, wall_height: "2.7", wall_thickness: 0.2 });
+    expect(c).toMatchObject({ view: "3d", view_toggle: true, wall_height: 2.7, wall_thickness: 0.2 });
+  });
+
+  it("rejects an unknown view and walls out of range", () => {
+    expect(() => normalizeConfig({ type: "x", view: "4d" })).toThrow('view must be "2d" or "3d" (got "4d")');
+    expect(() => normalizeConfig({ type: "x", wall_height: 0 })).toThrow("wall_height must be above 0 and at most 10 m");
+    expect(() => normalizeConfig({ type: "x", wall_thickness: 2 })).toThrow("wall_thickness must be above 0 and at most 1 m");
+  });
+
+  it("reads an area's floor offset, default 0", () => {
+    const c = normalizeConfig({ type: "x", areas: [{ area: "a" }, { area: "b", floor_offset: "0.13" }] });
+    expect(c.areas.map((a) => a.floor_offset)).toEqual([0, 0.13]);
+    expect(() => normalizeConfig({ type: "x", areas: [{ area: "a", floor_offset: 6 }] })).toThrow(
+      "areas[0].floor_offset must be between -5 and 5 m",
+    );
   });
 
   it("respects explicit false flags", () => {

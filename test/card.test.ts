@@ -279,3 +279,49 @@ describe("Map Fusion shapes", () => {
     expect(PresenceMapCard.getStubConfig(hass)).toEqual({ map_fusion: true, areas: [] });
   });
 });
+
+describe("3D view", () => {
+  const TWO_ROOMS = {
+    ...CONFIG,
+    areas: [
+      CONFIG.areas[0]!,
+      { area: "kitchen", x: 6.1, y: 2, width: 3, height: 4, floor_offset: 0.13 },
+    ],
+  };
+  const scene = (card: PresenceMapCard) => card.shadowRoot!.querySelector("[data-scene]");
+  const toggle = (card: PresenceMapCard) => card.shadowRoot!.querySelector<HTMLButtonElement>("[data-view-toggle]");
+
+  it("is off unless asked for: no button, no scene", () => {
+    const card = mount(CONFIG, makeHass(["0", "1000"]));
+    expect(scene(card)).toBeNull();
+    expect(toggle(card)).toBeNull();
+  });
+
+  it("draws walls, one floor layer per height and a step up to the raised room", () => {
+    const card = mount({ ...TWO_ROOMS, view: "3d" }, makeHass(["500", "1500"]));
+    const root = card.shadowRoot!;
+    expect(scene(card)).not.toBeNull();
+    const levels = Array.from(root.querySelectorAll<SVGElement>(".level"));
+    expect(levels.map((l) => l.style.transform)).toEqual(["translateZ(0.00px)", "translateZ(13.00px)"]);
+    expect(levels[1]!.innerHTML).toContain('data-area="kitchen"');
+    expect(root.querySelectorAll(".wall").length).toBeGreaterThan(8);
+    expect(root.querySelectorAll(".step")).toHaveLength(4);
+    expect(root.querySelector(".wall-tops")!.getAttribute("style")).toContain("translateZ(120.00px)");
+    // Targets move just as in 2D.
+    expect(dots(card)[0]!.style.transform).toBe("translate(4.000px, 3.500px)");
+  });
+
+  it("switches views with the button and keeps the camera between renders", () => {
+    const card = mount({ ...CONFIG, view_toggle: true }, makeHass(["0", "1000"]));
+    expect(toggle(card)!.textContent).toBe("3D");
+    toggle(card)!.click();
+    expect(scene(card)).not.toBeNull();
+    expect(toggle(card)!.textContent).toBe("2D");
+    const world = card.shadowRoot!.querySelector<HTMLElement>("[data-world]")!;
+    expect(world.style.transform).toContain("rotateX(50.00deg) rotateZ(-20.00deg)");
+    card.hass = makeHass(["0", "2000"]);
+    expect(card.shadowRoot!.querySelector("[data-world]")).toBe(world);
+    toggle(card)!.click();
+    expect(scene(card)).toBeNull();
+  });
+});
