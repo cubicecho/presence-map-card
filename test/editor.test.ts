@@ -9,6 +9,7 @@ import { fusedDoc } from "./fused-doc.js";
 interface StubForm extends HTMLElement {
   data?: Record<string, unknown>;
   hass?: Hass;
+  schema?: Array<{ name: string }>;
 }
 
 beforeAll(() => {
@@ -73,7 +74,7 @@ describe("PresenceMapCardEditor", () => {
       type: "custom:presence-map-card",
       areas: [{ area: "living", sensors: [{ type: "ld2450" }] }, { area: "kitchen" }],
     });
-    expect(editor.querySelectorAll("ha-form").length).toBe(4);
+    expect(editor.querySelectorAll("ha-form").length).toBe(5);
     expect(form(editor, "area-0").data).toMatchObject({ area: "living" });
     expect(form(editor, "sensor-0-0").hass).toBe(hass);
   });
@@ -105,6 +106,25 @@ describe("PresenceMapCardEditor", () => {
     change(before, { title: "Home" });
     expect(last()).toEqual({ type: "x", title: "Home", areas: [{ area: "living" }] });
     expect(form(editor, "general")).toBe(before);
+  });
+
+  it("shows the wall options once the 3D view can be reached, writing only what changed", () => {
+    const { editor, last } = makeEditor({ type: "x", areas: [{ area: "living" }] });
+    const view = form(editor, "view");
+    const names = () => (view.schema || []).map((item) => item.name);
+    expect(names()).toEqual(["view", "view_toggle"]);
+    change(view, { view_toggle: true });
+    expect(last()).toEqual({ type: "x", view_toggle: true, areas: [{ area: "living" }] });
+    expect(names()).toEqual(["view", "view_toggle", "wall_height", "wall_thickness"]);
+    expect(view.data).toMatchObject({ view: "2d", wall_height: 1.2, wall_thickness: 0.12 });
+    change(view, { wall_height: 2.4 });
+    expect(last()).toMatchObject({ view_toggle: true, wall_height: 2.4 });
+  });
+
+  it("edits an area's floor height", () => {
+    const { editor, last } = makeEditor({ type: "x", areas: [{ area: "living" }] });
+    change(form(editor, "area-0"), { floor_offset: 0.13 });
+    expect(last().areas).toEqual([{ area: "living", floor_offset: 0.13 }]);
   });
 
   it("discovers targets when a device is picked", () => {

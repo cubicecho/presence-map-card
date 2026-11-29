@@ -49,6 +49,23 @@ describe("resolveAreas", () => {
     expect(r.rooms).toHaveLength(1);
   });
 
+  it("takes floor offsets from Map Fusion when it sends them, else the card's", () => {
+    const doc = fusedDoc();
+    doc.frames[0]!.areas[1]!.floor_offset = 0.13;
+    const c = normalizeConfig({
+      map_fusion: true,
+      areas: [
+        { area: "kitchen", floor_offset: 0.5 },
+        { area: "office", floor_offset: 0.9 },
+      ],
+    });
+    const r = resolveAreas(c, doc);
+    expect(r.areas.map((a) => [a.area, a.floor_offset])).toEqual([
+      ["kitchen", 0.5],
+      ["office", 0.13],
+    ]);
+  });
+
   it("can show only the card's areas", () => {
     const c = normalizeConfig({ map_fusion: { all_areas: false }, areas: [{ area: "kitchen" }] });
     const r = resolveAreas(c, fusedDoc());

@@ -43,6 +43,58 @@ svg { display: block; width: 100%; height: auto; max-height: 70vh; }
 .legend-name { color: var(--primary-text-color); }
 .legend-area { color: var(--secondary-text-color); }
 .notice { padding: 0 16px 12px; font-size: 0.85em; color: var(--secondary-text-color); }
+.map { position: relative; }
+.view-toggle {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  min-width: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--divider-color, rgba(127,127,127,0.5));
+  border-radius: 6px;
+  background: var(--card-background-color, #fff);
+  color: var(--primary-text-color);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 500;
+  cursor: pointer;
+}
+.scene {
+  position: relative;
+  height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.scene:active { cursor: grabbing; }
+.world {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.world svg.level, .world svg.wall-tops {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-height: none;
+  overflow: visible;
+}
+.level .area-box { fill: var(--pmc-floor-color, var(--secondary-background-color, #f0f0f0)); }
+.wall, .step {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  -webkit-transform-origin: 0 0;
+}
+.wall { background-color: var(--pmc-wall-color, rgba(160,160,160,0.75)); }
+.step { background-color: var(--pmc-step-color, var(--divider-color, rgba(127,127,127,0.6))); }
+.wall-top { fill: var(--pmc-wall-top-color, var(--secondary-text-color, #727272)); }
 .empty, .error { padding: 16px; color: var(--secondary-text-color); }
 .error { color: var(--error-color, #db4437); }
 `;

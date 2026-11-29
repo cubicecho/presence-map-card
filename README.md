@@ -89,6 +89,10 @@ areas:
 | `show_fov` | boolean | `true` | Draw each sensor's field-of-view wedge |
 | `show_legend` | boolean | `true` | Show the tracked-device legend under the map (only when `trackers` is set) |
 | `map_fusion` | `true` or object | off | Take area shapes from Map Fusion (see [below](#room-shapes-from-map-fusion)) |
+| `view` | `2d` or `3d` | `2d` | The view the card opens in (see [3D view](#3d-view)) |
+| `view_toggle` | boolean | `false` | Show a **2D / 3D** button on the card |
+| `wall_height` | number (m) | `1.2` | Wall height in the 3D view, from floor level 0. Real walls are about `2.4`; lower ones let you see into the rooms |
+| `wall_thickness` | number (m) | `0.12` | Wall thickness in the 3D view |
 | `areas` | list | `[]` | Areas to draw (see below) |
 | `trackers` | list | `[]` | Devices tracked at area level, e.g. Bermuda (see [Tracked devices](#tracked-devices-bermuda)) |
 
@@ -100,6 +104,7 @@ areas:
 | `name` | string | area name | Label override |
 | `x`, `y` | number (m) | `0` | Box origin (top-left corner) on the map. With `map_fusion`, only used when Map Fusion has no shape for the area |
 | `width`, `height` | number (m) | `4`, `3` | Box extent; must be above 0. Same fallback rule as `x`, `y` |
+| `floor_offset` | number (m) | `0` | How far this area's floor sits above the rest, in the 3D view (`0.13` for a room 13 cm up). With `map_fusion`, Map Fusion's value is used for the areas it shapes |
 | `sensors` | list | `[]` | Sensors in this area |
 
 ### Sensor
@@ -153,6 +158,30 @@ areas:
 | `map_fusion.variant` | `traced` or `filled` | `traced` | `filled` draws rooms with furniture gaps filled in (under beds, wardrobes, islands), closer to the real walls. Needs Map Fusion 0.2+ |
 
 `map_fusion: true` is the same as `map_fusion: {}`.
+
+## 3D view
+
+The 3D view stands walls up around the rooms and lets you turn the plan like a model. It is off unless you ask for it:
+
+```yaml
+type: custom:presence-map-card
+map_fusion: true
+view: 3d             # open in 3D (default 2d)
+view_toggle: true    # and show a 2D / 3D button
+wall_height: 1.2
+wall_thickness: 0.12
+areas:
+  - area: living_room
+    floor_offset: 0.13   # card boxes only; Map Fusion areas take it from Map Fusion
+```
+
+- **Drag** to turn and tilt, **pinch** or **Ctrl + scroll** to zoom, **double-click** to reset the camera.
+- Walls are worked out from the room shapes: each room is grown by the wall thickness, so rooms a few centimetres apart (vacuum outlines stop short of walls) share one wall, and rooms that touch (a doorway, an open-plan split) have none.
+- With Map Fusion, `map_fusion: { variant: filled }` gives cleaner walls: traced shapes have notches where furniture stood, and the walls follow them.
+- Raised or sunken rooms: set the floor height in Map Fusion's sidebar page (select the area, **Floor height**), or `floor_offset` on a card area. The room's floor is lifted and a step is drawn around it.
+- Targets, sensors, field-of-view wedges and tracked devices are drawn on each room's floor, just as in 2D. Labels lie flat on the floor.
+- No WebGL or extra downloads: it uses the browser's CSS 3D, so it works on the same tablets as the 2D view.
+- Colours can be themed with `--pmc-wall-color`, `--pmc-wall-top-color`, `--pmc-floor-color` and `--pmc-step-color`.
 
 ## Coordinate system
 
